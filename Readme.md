@@ -1,111 +1,75 @@
+# Product API
+
+REST API for a product inventory, written in C# with ASP.NET Core (.NET 8) and Amazon DynamoDB. DynamoDB runs locally through LocalStack.
 
 
-# Coding_challange
+## Endpoints
 
-A simple ASP.NET Core Web API project that connects to AWS DynamoDB (using LocalStack for local development). The project includes basic CRUD operations for a product inventory system.
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/products` | 200 with all products |
+| GET | `/api/products/{id}` | 200 with the product, or 404 |
+| POST | `/api/products` | 201 with the created product |
+| PUT | `/api/products/{id}` | 204, or 404 |
+| DELETE | `/api/products/{id}` | 204, or 404 |
 
-## Prerequisites
+A product has `id` (string), `name`, `price` (decimal), `description` and `stock` (integer).
 
-To run the project locally, make sure you have the following installed:
+## Architecture
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [Docker](https://docs.docker.com/get-docker/) 
-- [Docker Compose](https://docs.docker.com/compose/install/)
-- [AWS CLI](https://aws.amazon.com/cli/) (optional, for interacting with LocalStack via CLI)
+```
+ProductsController  ->  Repository  ->  IAmazonDynamoDB  ->  LocalStack (localhost:4566)
+```
 
-## Setting Up the Project
+- `Controllers/ProductController.cs`: HTTP routes and status codes.
+- `Data/Repository.cs`: DynamoDB operations. On first use it creates the `Products` table (hash key `id`) and adds two sample products.
+- `Models/Product.cs`: the product model.
+- `Program.cs`: dependency injection and Swagger (Development only).
 
-### 1. Clone the Repository
+All source paths are inside `Coding_challange/`.
+
+## Run it locally
+
+You need the .NET 8 SDK, Docker and Docker Compose.
 
 ```bash
 git clone https://github.com/Joseane772/Product_API.git
-cd Coding_challange
+cd Product_API/Coding_challange
+docker compose -f docker/docker-compose.yml up -d
+dotnet run --project Coding_challange.csproj
 ```
 
-### 2. Install the Required NuGet Packages
+The API listens on `http://localhost:5097`, with Swagger UI at `http://localhost:5097/swagger`.
 
-Restore the required NuGet packages by running the following command:
+Note on LocalStack: the compose file uses the unpinned `localstack/localstack` image. Since March 2026, current LocalStack releases [require an auth token](https://blog.localstack.cloud/localstack-single-image-next-steps/). Either pin an image released before that change, or create a LocalStack account and pass `LOCALSTACK_AUTH_TOKEN` to the container in the compose file.
+
+## Example requests
 
 ```bash
-dotnet restore
+curl -X POST http://localhost:5097/api/products \
+  -H "Content-Type: application/json" \
+  -d '{"id": "abc-123", "name": "Sample", "price": 19.99, "description": "Sample product", "stock": 100}'
+
+curl http://localhost:5097/api/products
+
+curl -X PUT http://localhost:5097/api/products/abc-123 \
+  -H "Content-Type: application/json" \
+  -d '{"id": "abc-123", "name": "Updated", "price": 29.99, "description": "Updated description", "stock": 150}'
+
+curl -X DELETE http://localhost:5097/api/products/abc-123
 ```
 
-### 3. Set Up LocalStack (for Local DynamoDB)
+## Tests
 
-LocalStack is a fully functional local AWS cloud stack that enables you to develop and test your cloud apps offline. It spins up a testing environment on your local machine that provides the same functionality and APIs as the real AWS cloud environment.
-
-To set up LocalStack, you can use the provided `docker-compose.yml` file. This file defines a LocalStack container that runs a local DynamoDB instance.
-```bash
-cd docker
-docker-comopse up
-```
-
-### 4. Run the Project
-
-You can run the project by executing the following command:
-
-```bash
-dotnet run
-```
-
-The API should now be running at `http://localhost:5097`.
-
-### 5. Test the API
-
-You can test the API using tools like **Postman**, **Swagger**, or **curl**.
-
-The API 
-
-#### Example curl Commands:
-
-- **Create a Product**:
-
-  ```bash
-  curl -X POST http://localhost:5097/api/products \
-    -H "Content-Type: application/json" \
-    -d '{"id": "your-guid", "name": "Sample Product", "price": 19.99, "description": "Sample product description", "stock": 100}'
-  ```
-
-- **Get All Products**:
-
-  ```bash
-  curl -X GET http://localhost:5097/api/products
-  ```
-
-- **Update a Product**:
-
-  ```bash
-  curl -X PUT http://localhost:5097/api/products/{id} \
-    -H "Content-Type: application/json" \
-    -d '{"name": "Updated Product", "price": 29.99, "description": "Updated description", "stock": 150}'
-  ```
-
-- **Delete a Product**:
-
-  ```bash
-  curl -X DELETE http://localhost:5097/api/products/{id}
-  ```
-
-### 7. Running Unit Tests
-
-This project also includes unit tests for the `Repository` class.
-
-To run the tests, use the following command:
+`Coding_challange.Tests/RepositoryTests.cs` has 10 xUnit tests for `Repository`: create, read, update and delete, plus duplicate and missing-product cases. They are integration tests that need LocalStack running, and some of them delete every product in the local table.
 
 ```bash
-dotnet test
+dotnet test Coding_challange.Tests/Coding_challange.Tests.csproj
 ```
 
-This will execute the flowing tests and display the results.
+## Known limitations
 
-- `RepositoryTests`
-- - `GetProductsAsync_ReturnsProducts`
-- - `GetProductAsync_ReturnsProduct`
-- - `CreateProductAsync_ReturnsProduct`
-- - `UpdateProductAsync_ReturnsProduct`
-- - `DeleteProductAsync_ReturnsProduct`
-
-
-- 
-
-
+- The endpoint and dummy credentials are hard-coded in `Program.cs`; the `DynamoDbConfiguration` section in `appsettings.json` does not change them.
+- Creating a product with an existing `id` throws an exception (500) instead of returning 409.
+- `price` is written and read using the machine's culture, so locales with a decimal comma are likely to fail.
+- There are no controller tests.

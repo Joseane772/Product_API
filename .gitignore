@@ -1,0 +1,5 @@
+bin/
+obj/
+Coding_challange/docker/volume/
+.idea/
+*.user
