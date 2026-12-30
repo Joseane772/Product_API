@@ -1,8 +1,8 @@
 # Product API
 
-REST API for a product inventory, written in C# with ASP.NET Core (.NET 8) and Amazon DynamoDB. DynamoDB runs locally through LocalStack.
+REST API for a product inventory, written in C# with ASP.NET Core (.NET 8) and Amazon DynamoDB. For local development, DynamoDB runs through LocalStack.
 
-I built it in 2024 as a one-week technical assessment for Sky Careers. It is a recruitment challenge, not commercial work.
+I built it in 2024 as a one-week technical assessment for Sky Careers. It is a recruitment challenge, not commercial work. During the assessment the API also ran on AWS against a real DynamoDB table.
 
 
 ## Endpoints
